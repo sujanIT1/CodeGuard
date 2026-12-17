@@ -6,6 +6,8 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app import models  # noqa: F401  (registers the tables)
+from app.api.projects import router as projects_router
+from app.api.upload import router as upload_router
 from app.db import Base, engine, get_db
 
 
@@ -23,6 +25,9 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+app.include_router(upload_router)
+app.include_router(projects_router)
 
 
 @app.get("/health")
