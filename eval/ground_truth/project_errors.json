@@ -1,0 +1,16 @@
+{
+  "project": "project_errors",
+  "description": "Ten planted programming errors that CODEGUARD must find. clean.py must produce no findings.",
+  "expected": [
+    {"file": "syntax_broken.py", "line": 1,  "rule": "SyntaxError"},
+    {"file": "undefined.py",     "line": 2,  "rule": "F821"},
+    {"file": "undefined.py",     "line": 6,  "rule": "F821"},
+    {"file": "undefined.py",     "line": 10, "rule": "F821"},
+    {"file": "undefined.py",     "line": 14, "rule": "F821"},
+    {"file": "unused.py",        "line": 1,  "rule": "F401"},
+    {"file": "unused.py",        "line": 2,  "rule": "F401"},
+    {"file": "unused.py",        "line": 6,  "rule": "F841"},
+    {"file": "redefine.py",      "line": 5,  "rule": "F811"},
+    {"file": "fstring.py",       "line": 2,  "rule": "F541"}
+  ]
+}
