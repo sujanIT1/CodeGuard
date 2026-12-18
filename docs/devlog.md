@@ -5,3 +5,8 @@ Date: 17 Dec 2026
 Built: FastAPI backend, SQLite database with SQLAlchemy (projects, scans, findings), Pydantic Finding schema, React + TypeScript frontend connected over CORS.
 Problem: the global uvicorn was used instead of the venv one (ModuleNotFoundError: sqlalchemy). Fixed by running python -m uvicorn.
 Test: frontend shows "backend: ok", pytest passes.
+## Step 3.6: Test project with 10 known errors
+Date: 18 Dec 2026
+Built: eval/project_errors/ (6 files, 10 planted errors and one clean file), ground truth in eval/ground_truth/project_errors.json, evaluation helper (engine/evaluation.py) that counts true positives, false positives and false negatives, and test_project_errors.py.
+Test: 10 true positives, 0 false positives, 0 false negatives (precision, recall and F1 all 1.0 on this controlled project). 32 pytest tests pass.
+Note: this is a regression test on a small project written by me, not a general accuracy measure.

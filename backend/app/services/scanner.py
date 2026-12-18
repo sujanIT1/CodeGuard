@@ -5,9 +5,14 @@ from app.schemas.finding import Finding
 from engine.detectors.base import Detector
 from engine.detectors.errors.ruff_detector import RuffDetector
 from engine.detectors.errors.syntax import SyntaxErrorDetector
+from engine.detectors.security.hardcoded_secrets import HardcodedSecretsDetector
 
 # Every detector in the project is listed here. New detectors get added to this list.
-DEFAULT_DETECTORS: list[type[Detector]] = [SyntaxErrorDetector, RuffDetector]
+DEFAULT_DETECTORS: list[type[Detector]] = [
+    SyntaxErrorDetector,
+    RuffDetector,
+    HardcodedSecretsDetector,
+]
 
 
 @dataclass
