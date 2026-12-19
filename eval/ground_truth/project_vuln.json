@@ -1,0 +1,16 @@
+{
+  "project": "project_vuln",
+  "expected": [
+    {"file": "config.py", "line": 12, "rule": "unsafe-deserialization"},
+    {"file": "config.py", "line": 16, "rule": "unsafe-deserialization"},
+    {"file": "config.py", "line": 20, "rule": "weak-hash"},
+    {"file": "config.py", "line": 24, "rule": "tls-verify-disabled"},
+    {"file": "config.py", "line": 40, "rule": "debug-mode"},
+    {"file": "system.py", "line": 6, "rule": "command-injection"},
+    {"file": "system.py", "line": 7, "rule": "command-injection"},
+    {"file": "system.py", "line": 11, "rule": "dangerous-eval"},
+    {"file": "users.py", "line": 4, "rule": "hardcoded-secret"},
+    {"file": "users.py", "line": 11, "rule": "sql-injection"},
+    {"file": "users.py", "line": 18, "rule": "sql-injection"}
+  ]
+}

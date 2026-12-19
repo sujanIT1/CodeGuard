@@ -5,13 +5,19 @@ from app.schemas.finding import Finding
 from engine.detectors.base import Detector
 from engine.detectors.errors.ruff_detector import RuffDetector
 from engine.detectors.errors.syntax import SyntaxErrorDetector
+from engine.detectors.security.command_injection import CommandInjectionDetector
+from engine.detectors.security.dangerous_patterns import DangerousPatternsDetector
 from engine.detectors.security.hardcoded_secrets import HardcodedSecretsDetector
+from engine.detectors.security.sql_injection import SqlInjectionDetector
 
 # Every detector in the project is listed here. New detectors get added to this list.
 DEFAULT_DETECTORS: list[type[Detector]] = [
     SyntaxErrorDetector,
     RuffDetector,
     HardcodedSecretsDetector,
+    SqlInjectionDetector,
+    CommandInjectionDetector,
+    DangerousPatternsDetector,
 ]
 
 
