@@ -1,5 +1,7 @@
 import { Fragment, useEffect, useState } from "react";
 import type { ChangeEvent } from "react";
+import { ExplanationPanel, FixPanel } from "./AiPanels";
+import type { Explanation, FixResult } from "./AiPanels";
 
 const API = "http://127.0.0.1:8000";
 
@@ -57,15 +59,6 @@ type LlmInfo = {
   error?: string;
 };
 
-type Explanation = {
-  summary: string;
-  why_vulnerable: string;
-  attack_example: string;
-  impact: string;
-  recommended_fix: string;
-  references: string[];
-};
-
 function TreeView({ node, depth }: { node: TreeNode; depth: number }) {
   return (
     <div>
@@ -98,6 +91,8 @@ export default function App() {
   const [explanations, setExplanations] = useState<Record<string, Explanation>>({});
   const [explainingId, setExplainingId] = useState<string | null>(null);
   const [explainError, setExplainError] = useState("");
+  const [fixes, setFixes] = useState<Record<string, FixResult>>({});
+  const [fixingId, setFixingId] = useState<string | null>(null);
 
   useEffect(() => {
     fetch(`${API}/health`)
@@ -120,6 +115,7 @@ export default function App() {
     setFindings([]);
     setOpenId(null);
     setExplanations({});
+    setFixes({});
     setExplainError("");
 
     try {
@@ -167,6 +163,7 @@ export default function App() {
       setFindings(fData.findings);
       setOpenId(null);
       setExplanations({});
+      setFixes({});
       setExplainError("");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Something went wrong");
@@ -198,10 +195,32 @@ export default function App() {
       const d = await r.json();
       if (!r.ok) throw new Error(d.detail ?? "Explanation failed");
       setExplanations((prev) => ({ ...prev, [f.id]: d }));
+      setExplainError("");
     } catch (e) {
       setExplainError(e instanceof Error ? e.message : "Explanation failed");
     } finally {
       setExplainingId(null);
+    }
+  }
+
+  async function onFix(f: Finding) {
+    if (!scan) return;
+    setFixingId(f.id);
+    setExplainError("");
+    try {
+      const r = await fetch(`${API}/scans/${scan.scan_id}/findings/${f.id}/fix`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ consent: true }),
+      });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.detail ?? "Fix proposal failed");
+      setFixes((prev) => ({ ...prev, [f.id]: d }));
+      setExplainError("");
+    } catch (e) {
+      setExplainError(e instanceof Error ? e.message : "Fix proposal failed");
+    } finally {
+      setFixingId(null);
     }
   }
 
@@ -299,9 +318,18 @@ export default function App() {
 
                               <div style={{ marginTop: 12 }}>
                                 {consent ? (
-                                  <button onClick={() => onExplain(f)} disabled={explainingId === f.id}>
-                                    {explainingId === f.id ? "Asking AI..." : "Explain this finding"}
-                                  </button>
+                                  <>
+                                    <button onClick={() => onExplain(f)} disabled={explainingId === f.id}>
+                                      {explainingId === f.id ? "Asking AI..." : "Explain this finding"}
+                                    </button>
+                                    <button
+                                      onClick={() => onFix(f)}
+                                      disabled={fixingId === f.id}
+                                      style={{ marginLeft: 8 }}
+                                    >
+                                      {fixingId === f.id ? "Asking AI..." : "Suggest a fix"}
+                                    </button>
+                                  </>
                                 ) : (
                                   <button onClick={onExplainClick}>Explain with AI</button>
                                 )}
@@ -352,27 +380,8 @@ export default function App() {
                                   <p style={{ color: "crimson" }}>AI error: {explainError}</p>
                                 )}
 
-                                {explanations[f.id] && (
-                                  <div
-                                    style={{
-                                      marginTop: 12,
-                                      padding: 12,
-                                      background: "#fff",
-                                      border: "1px solid #bbb",
-                                      borderRadius: 6,
-                                    }}
-                                  >
-                                    <b>AI explanation</b>
-                                    <p><b>Summary:</b> {explanations[f.id].summary}</p>
-                                    <p><b>Why it is vulnerable:</b> {explanations[f.id].why_vulnerable}</p>
-                                    <p><b>Attack example:</b> {explanations[f.id].attack_example}</p>
-                                    <p><b>Impact:</b> {explanations[f.id].impact}</p>
-                                    <p><b>Recommended fix:</b> {explanations[f.id].recommended_fix}</p>
-                                    {explanations[f.id].references.length > 0 && (
-                                      <p><b>References:</b> {explanations[f.id].references.join(", ")}</p>
-                                    )}
-                                  </div>
-                                )}
+                                {explanations[f.id] && <ExplanationPanel data={explanations[f.id]} />}
+                                {fixes[f.id] && <FixPanel data={fixes[f.id]} file={f.file} />}
                               </div>
                             </td>
                           </tr>

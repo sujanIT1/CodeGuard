@@ -64,6 +64,16 @@ def apply_fix(original: str, fix: FixProposal) -> tuple[str, list[str]]:
     return "\n".join(lines), added
 
 
+def original_lines(source_dir: Path, rel_file: str, line_start: int, line_end: int) -> str:
+    """The lines the fix would replace, for showing a before/after view. Stays inside the project."""
+    root = Path(source_dir).resolve()
+    path = (root / rel_file).resolve()
+    if root not in path.parents:
+        return ""
+    lines = path.read_text(encoding="utf-8", errors="replace").split("\n")
+    return "\n".join(lines[line_start - 1:line_end])
+
+
 def rule_of(finding) -> str:
     return finding.message.split(":", 1)[0]
 
@@ -106,6 +116,57 @@ def gate_only_allowed_lines(original: str, patched: str, fix: FixProposal, added
     return Gate("only_allowed_lines", True)
 
 
+# Calls that do the dangerous operation. A real fix changes HOW they are called, it does not
+# delete them. Only SQL and command injection are checked: for eval a safe replacement
+# (ast.literal_eval) legitimately removes the eval() call.
+SINK_FAMILIES = {
+    "sql-injection": ("method", {"execute", "executemany", "executescript"}),
+    "command-injection": ("dotted", {"os.system", "os.popen", "subprocess.run", "subprocess.call",
+                                      "subprocess.check_call", "subprocess.check_output",
+                                      "subprocess.Popen"}),
+}
+
+
+def dotted_name(node: ast.AST) -> str:
+    parts = []
+    while isinstance(node, ast.Attribute):
+        parts.append(node.attr)
+        node = node.value
+    if isinstance(node, ast.Name):
+        parts.append(node.id)
+    return ".".join(reversed(parts))
+
+
+def count_sinks(text: str, rule: str) -> int | None:
+    family = SINK_FAMILIES.get(rule)
+    if family is None:
+        return None
+    kind, names = family
+    try:
+        tree = ast.parse(text)
+    except SyntaxError:
+        return None
+    total = 0
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call):
+            name = node.func.attr if kind == "method" and isinstance(node.func, ast.Attribute) \
+                else dotted_name(node.func)
+            total += name in names
+    return total
+
+
+def gate_keeps_calls(original: str, patched: str, finding: dict) -> Gate:
+    """The fix must not just delete the risky call: the number of such calls may not go down."""
+    rule = finding["message"].split(":", 1)[0]
+    before, after = count_sinks(original, rule), count_sinks(patched, rule)
+    if before is None or after is None:
+        return Gate("keeps_calls", True, "not applicable for this rule")
+    if after < before:
+        return Gate("keeps_calls", False,
+                    f"the fix removes {before - after} '{rule}' call(s) instead of making them safe")
+    return Gate("keeps_calls", True)
+
+
 def gate_finding_gone(before, after, finding: dict, fix: FixProposal, added: list[str]) -> Gate:
     rule = finding["message"].split(":", 1)[0]
     file = finding["file"]
@@ -133,7 +194,7 @@ def gate_no_new_ruff(before, after) -> Gate:
 
 
 def validate_fix(source_dir: Path, finding: dict, fix: FixProposal) -> ValidationResult:
-    """Run all four gates. Stops early if the patched file is not valid Python."""
+    """Run all five gates. Stops early if the patched file is not valid Python."""
     result = ValidationResult()
     path = (Path(source_dir).resolve() / finding["file"]).resolve()
     if Path(source_dir).resolve() not in path.parents:
@@ -149,6 +210,7 @@ def validate_fix(source_dir: Path, finding: dict, fix: FixProposal) -> Validatio
     if not result.gates[-1].passed:
         return result
     result.gates.append(gate_only_allowed_lines(original, patched, fix, added))
+    result.gates.append(gate_keeps_calls(original, patched, finding))
 
     before = scan_single_file(finding["file"], original)
     after = scan_single_file(finding["file"], patched)

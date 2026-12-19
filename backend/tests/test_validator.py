@@ -36,7 +36,7 @@ CMD_GOOD = fix(6, 6, '    subprocess.run(["ping", "-c", "1", host])')
 
 def test_good_sql_fix_passes_all_gates(project):
     r = validate_fix(project, SQL_FINDING, SQL_GOOD)
-    assert r.ok and len(r.gates) == 4
+    assert r.ok and len(r.gates) == 5
 
 
 def test_good_command_fix_passes_all_gates(project):
@@ -125,4 +125,27 @@ def test_endpoint_reports_validation(monkeypatch, project, proposal, accepted):
     assert r.status_code == 200
     body = r.json()
     assert body["accepted"] is accepted
+    assert "WHERE name" in body["original_code"]
     assert [g["name"] for g in body["validation"]["gates"]][0] == "parses"
+
+
+def test_fix_that_deletes_the_sql_call_is_rejected(project):
+    # What a small model really did: kept the query string, dropped cur.execute(...)
+    deleted = fix(17, 18, '    query = "SELECT * FROM users WHERE id = ?"')
+    f = {"file": "users.py", "message": "sql-injection: x", "line_start": 18, "line_end": 18}
+    r = validate_fix(project, f, deleted)
+    assert not r.ok and "keeps_calls" in failed(r)
+
+
+def test_fix_that_deletes_a_command_call_is_rejected(project):
+    # What a small model really did: replaced two commands (6-7) with only one
+    deleted = fix(6, 7, "    subprocess.run(['nslookup', host])")
+    r = validate_fix(project, CMD_FINDING, deleted)
+    assert not r.ok and failed(r) == ["keeps_calls"]
+
+
+def test_keeps_calls_gate_is_skipped_for_other_rules(project):
+    f = {"file": "system.py", "message": "dangerous-eval: x", "line_start": 11, "line_end": 11}
+    r = validate_fix(project, f, fix(11, 11, "    return ast.literal_eval(expression)", ["import ast"]))
+    gate = next(g for g in r.gates if g.name == "keeps_calls")
+    assert gate.passed and "not applicable" in gate.detail
