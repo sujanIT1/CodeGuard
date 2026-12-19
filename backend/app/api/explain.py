@@ -1,0 +1,41 @@
+import json
+from pathlib import Path
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.db import get_db
+from app.models import FindingRecord, Scan
+from app.services.consent import require_consent
+from app.services.explainer import ExplainError, code_context, explain_finding
+
+router = APIRouter(tags=["explain"])
+
+
+class ExplainRequest(BaseModel):
+    consent: bool = False
+
+
+@router.post("/scans/{scan_id}/findings/{finding_uid}/explain")
+def explain(scan_id: int, finding_uid: str, body: ExplainRequest, db: Session = Depends(get_db)):
+    require_consent(body.consent)  # nothing is read or sent before this passes
+
+    record = db.scalar(select(FindingRecord).where(
+        FindingRecord.scan_id == scan_id, FindingRecord.finding_uid == finding_uid))
+    scan = db.get(Scan, scan_id)
+    if record is None or scan is None:
+        raise HTTPException(status_code=404, detail="Finding not found")
+
+    finding = {
+        "title": record.title, "severity": record.severity, "confidence": record.confidence,
+        "file": record.file, "line_start": record.line_start, "line_end": record.line_end,
+        "message": record.message, "evidence": json.loads(record.evidence_json or "[]"),
+    }
+    try:
+        context = code_context(Path(scan.project.storage_path), record.file,
+                               record.line_start, record.line_end)
+        return explain_finding(finding, context).model_dump()
+    except ExplainError as e:
+        raise HTTPException(status_code=502, detail=str(e))

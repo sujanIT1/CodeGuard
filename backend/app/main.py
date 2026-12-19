@@ -1,3 +1,4 @@
+from app.api.explain import router as explain_router
 from app.api.llm import router as llm_router
 from contextlib import asynccontextmanager
 
@@ -32,6 +33,7 @@ app.include_router(upload_router)
 app.include_router(projects_router)
 app.include_router(scans_router)
 app.include_router(llm_router)
+app.include_router(explain_router)
 
 
 @app.get("/health")
