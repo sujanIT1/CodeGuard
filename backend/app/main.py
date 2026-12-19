@@ -1,6 +1,8 @@
 from app.api.changes import router as changes_router
+from app.api.dashboard import router as dashboard_router  # 8.2
 from app.api.explain import router as explain_router
 from app.api.llm import router as llm_router
+from app.api.report import router as report_router  # 8.3
 from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI
@@ -36,6 +38,8 @@ app.include_router(scans_router)
 app.include_router(llm_router)
 app.include_router(explain_router)
 app.include_router(changes_router)
+app.include_router(dashboard_router)  # 8.2
+app.include_router(report_router)  # 8.3
 
 
 @app.get("/health")

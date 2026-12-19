@@ -8,9 +8,10 @@ from sqlalchemy.orm import Session
 
 from app.db import get_db
 from app.models import FindingRecord, Project, Scan
-from app.schemas.finding import Category, Severity
+from app.schemas.finding import Category, Confidence, Severity
 from app.services.detector import detect_project
 from app.services.scanner import run_scan
+from engine.deps.osv_check import scan_dependencies
 
 router = APIRouter(tags=["scans"])
 
@@ -25,7 +26,8 @@ def start_scan(project_id: int, db: Session = Depends(get_db)):
     if not project.storage_path or not source_dir.is_dir():
         raise HTTPException(status_code=404, detail="Project files not found")
 
-    python_files = detect_project(source_dir)["python_files"]
+    detection = detect_project(source_dir)
+    python_files = detection["python_files"]
 
     scan = Scan(project_id=project.id, status="running")
     db.add(scan)
@@ -40,7 +42,12 @@ def start_scan(project_id: int, db: Session = Depends(get_db)):
         db.commit()
         raise HTTPException(status_code=500, detail="The scan failed unexpectedly")
 
-    warnings = list(result.warnings)
+    # 8.1: known vulnerabilities in pinned dependencies (never fails the scan)
+    dep_findings, dep_warnings = scan_dependencies(source_dir, detection["dependency_files"])
+    result.findings.extend(dep_findings)
+    result.findings.sort(key=lambda f: (f.file, f.line_start, f.id))
+
+    warnings = list(result.warnings) + dep_warnings
     if not python_files:
         warnings.append("No Python files were found in this project")
 
@@ -90,6 +97,7 @@ def get_findings(
     scan_id: int,
     category: Category | None = None,
     severity: Severity | None = None,
+    confidence: Confidence | None = None,
     db: Session = Depends(get_db),
 ):
     scan = db.get(Scan, scan_id)
@@ -101,6 +109,8 @@ def get_findings(
         query = query.where(FindingRecord.category == category.value)
     if severity is not None:
         query = query.where(FindingRecord.severity == severity.value)
+    if confidence is not None:
+        query = query.where(FindingRecord.confidence == confidence.value)
     query = query.order_by(FindingRecord.file, FindingRecord.line_start, FindingRecord.id)
 
     records = db.scalars(query).all()

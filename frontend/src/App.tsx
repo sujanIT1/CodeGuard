@@ -3,6 +3,7 @@ import type { ChangeEvent } from "react";
 import { ExplanationPanel, FixPanel } from "./AiPanels";
 import type { Explanation, FixResult } from "./AiPanels";
 import { ChangeHistory, ChangeReview } from "./ChangePanel"; // 7.3b
+import Dashboard from "./Dashboard"; // 8.2
 
 const API = "http://127.0.0.1:8000";
 
@@ -95,6 +96,9 @@ export default function App() {
   const [fixes, setFixes] = useState<Record<string, FixResult>>({});
   const [fixingId, setFixingId] = useState<string | null>(null);
   const [historyTick, setHistoryTick] = useState(0); // 7.3b
+  const [fCategory, setFCategory] = useState("all"); // 4.6b filters
+  const [fSeverity, setFSeverity] = useState("all");
+  const [fConfidence, setFConfidence] = useState("all");
 
   useEffect(() => {
     fetch(`${API}/health`)
@@ -226,6 +230,13 @@ export default function App() {
     }
   }
 
+  const visibleFindings = findings.filter(
+    (f) =>
+      (fCategory === "all" || f.category === fCategory) &&
+      (fSeverity === "all" || f.severity === fSeverity) &&
+      (fConfidence === "all" || f.confidence === fConfidence),
+  );
+
   return (
     <div style={{ padding: 24, fontFamily: "sans-serif", maxWidth: 800, margin: "0 auto", textAlign: "left" }}>
       <h1>CODEGUARD</h1>
@@ -261,17 +272,75 @@ export default function App() {
             <TreeView node={result.tree} depth={0} />
           </div>
 
-          <div style={{ marginTop: 24 }}>
+                   <div style={{ marginTop: 24 }}>
             <button onClick={onScan} disabled={scanning}>
               {scanning ? "Scanning..." : "Run scan"}
             </button>
+            {/* 8.3: report export */}
+            {scan && (
+              <>
+                <a
+                  href={`${API}/scans/${scan.scan_id}/report`}
+                  target="_blank"
+                  rel="noreferrer"
+                  style={{ marginLeft: 16 }}
+                >
+                  Open report
+                </a>
+                <a href={`${API}/scans/${scan.scan_id}/report?download=true`} style={{ marginLeft: 12 }}>
+                  Download report (HTML)
+                </a>
+              </>
+            )}
           </div>
+
+          {/* 8.2: dashboard (reloads after every scan and every accepted/rejected change) */}
+          {scan && (
+            <Dashboard api={API} projectId={result.project_id} refresh={scan.scan_id * 1000 + historyTick} />
+          )}
 
           {scan && (
             <div style={{ marginTop: 16 }}>
-              <h3>Findings ({findings.length})</h3>
-              {findings.length === 0 ? (
-                <p>No findings.</p>
+              <h3>
+                Findings ({visibleFindings.length}
+                {visibleFindings.length !== findings.length ? ` of ${findings.length}` : ""})
+              </h3>
+              {findings.length > 0 && (
+                <div style={{ display: "flex", gap: 12, margin: "8px 0", flexWrap: "wrap" }}>
+                  <label>
+                    Category{" "}
+                    <select value={fCategory} onChange={(e) => setFCategory(e.target.value)}>
+                      <option value="all">all</option>
+                      <option value="security">security</option>
+                      <option value="programming_error">programming_error</option>
+                      <option value="code_quality">code_quality</option>
+                      <option value="refactor_suggestion">refactor_suggestion</option>
+                    </select>
+                  </label>
+                  <label>
+                    Severity{" "}
+                    <select value={fSeverity} onChange={(e) => setFSeverity(e.target.value)}>
+                      <option value="all">all</option>
+                      <option value="critical">critical</option>
+                      <option value="high">high</option>
+                      <option value="medium">medium</option>
+                      <option value="low">low</option>
+                      <option value="info">info</option>
+                    </select>
+                  </label>
+                  <label>
+                    Confidence{" "}
+                    <select value={fConfidence} onChange={(e) => setFConfidence(e.target.value)}>
+                      <option value="all">all</option>
+                      <option value="confirmed">confirmed</option>
+                      <option value="likely">likely</option>
+                      <option value="needs_review">needs_review</option>
+                    </select>
+                  </label>
+                </div>
+              )}
+              {visibleFindings.length === 0 ? (
+                <p>{findings.length === 0 ? "No findings." : "No findings match these filters."}</p>
               ) : (
                 <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14 }}>
                   <thead>
@@ -285,7 +354,7 @@ export default function App() {
                     </tr>
                   </thead>
                   <tbody>
-                    {findings.map((f) => (
+                    {visibleFindings.map((f) => (
                       <Fragment key={f.id}>
                         <tr
                           onClick={() => setOpenId(openId === f.id ? null : f.id)}
@@ -324,13 +393,15 @@ export default function App() {
                                     <button onClick={() => onExplain(f)} disabled={explainingId === f.id}>
                                       {explainingId === f.id ? "Asking AI..." : "Explain this finding"}
                                     </button>
-                                    <button
-                                      onClick={() => onFix(f)}
-                                      disabled={fixingId === f.id}
-                                      style={{ marginLeft: 8 }}
-                                    >
-                                      {fixingId === f.id ? "Asking AI..." : "Suggest a fix"}
-                                    </button>
+                                    {f.detection_method !== "osv" && (
+                                      <button
+                                        onClick={() => onFix(f)}
+                                        disabled={fixingId === f.id}
+                                        style={{ marginLeft: 8 }}
+                                      >
+                                        {fixingId === f.id ? "Asking AI..." : "Suggest a fix"}
+                                      </button>
+                                    )}
                                   </>
                                 ) : (
                                   <button onClick={onExplainClick}>Explain with AI</button>
