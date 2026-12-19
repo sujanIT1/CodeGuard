@@ -11,6 +11,7 @@ from app.models import FindingRecord, Scan
 from app.services.consent import require_consent
 from app.services.explainer import ExplainError, code_context, explain_finding
 from app.services.fixer import propose_fix
+from app.services.prompt_safety import injection_warnings
 
 router = APIRouter(tags=["explain"])
 
@@ -40,7 +41,8 @@ def explain(scan_id: int, finding_uid: str, body: ConsentRequest, db: Session = 
     require_consent(body.consent)  # nothing is read or sent before this passes
     try:
         finding, context = load_finding_and_context(db, scan_id, finding_uid)
-        return explain_finding(finding, context).model_dump()
+        warnings = injection_warnings(finding, context)
+        return {**explain_finding(finding, context).model_dump(), "warnings": warnings}
     except ExplainError as e:
         raise HTTPException(status_code=502, detail=str(e))
 
@@ -50,6 +52,7 @@ def fix(scan_id: int, finding_uid: str, body: ConsentRequest, db: Session = Depe
     require_consent(body.consent)
     try:
         finding, context = load_finding_and_context(db, scan_id, finding_uid)
-        return propose_fix(finding, context).model_dump()
+        warnings = injection_warnings(finding, context)
+        return {**propose_fix(finding, context).model_dump(), "warnings": warnings}
     except ExplainError as e:
         raise HTTPException(status_code=502, detail=str(e))
