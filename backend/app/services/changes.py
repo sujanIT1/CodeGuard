@@ -1,4 +1,5 @@
 """Step 7.2: apply a fix to a WORKING COPY only. The uploaded source is never modified."""
+
 import shutil
 from pathlib import Path
 
