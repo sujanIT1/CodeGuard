@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import type { ChangeEvent } from "react";
 
 const API = "http://127.0.0.1:8000";
@@ -26,6 +26,8 @@ type TreeResponse = {
   tree: TreeNode;
 };
 
+type EvidenceStep = { role: string; file: string; line: number; code: string };
+
 type Finding = {
   id: string;
   title: string;
@@ -38,6 +40,7 @@ type Finding = {
   snippet: string;
   detection_method: string;
   message: string;
+  evidence: EvidenceStep[];
 };
 
 type ScanSummary = {
@@ -71,6 +74,7 @@ export default function App() {
   const [scanning, setScanning] = useState(false);
   const [scan, setScan] = useState<ScanSummary | null>(null);
   const [findings, setFindings] = useState<Finding[]>([]);
+  const [openId, setOpenId] = useState<string | null>(null);
 
   useEffect(() => {
     fetch(`${API}/health`)
@@ -91,6 +95,7 @@ export default function App() {
     setResult(null);
     setScan(null);
     setFindings([]);
+    setOpenId(null);
 
     try {
       const form = new FormData();
@@ -135,6 +140,7 @@ export default function App() {
 
       setScan(scanData);
       setFindings(fData.findings);
+      setOpenId(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Something went wrong");
     } finally {
@@ -193,6 +199,7 @@ export default function App() {
                   <thead>
                     <tr style={{ textAlign: "left", borderBottom: "1px solid #888" }}>
                       <th>Severity</th>
+                      <th>Confidence</th>
                       <th>Category</th>
                       <th>File</th>
                       <th>Line</th>
@@ -201,13 +208,41 @@ export default function App() {
                   </thead>
                   <tbody>
                     {findings.map((f) => (
-                      <tr key={f.id} style={{ borderBottom: "1px solid #ddd" }}>
-                        <td>{f.severity}</td>
-                        <td>{f.category}</td>
-                        <td style={{ fontFamily: "monospace" }}>{f.file}</td>
-                        <td>{f.line_start}</td>
-                        <td>{f.message}</td>
-                      </tr>
+                      <Fragment key={f.id}>
+                        <tr
+                          onClick={() => setOpenId(openId === f.id ? null : f.id)}
+                          style={{ borderBottom: "1px solid #ddd", cursor: "pointer" }}
+                        >
+                          <td>{f.severity}</td>
+                          <td>{f.confidence}</td>
+                          <td>{f.category}</td>
+                          <td style={{ fontFamily: "monospace" }}>{f.file}</td>
+                          <td>{f.line_start}</td>
+                          <td>{f.message}</td>
+                        </tr>
+                        {openId === f.id && (
+                          <tr>
+                            <td colSpan={6} style={{ background: "#f4f4f4", color: "#222", padding: 12 }}>
+                              <div>
+                                <b>{f.title}</b> ({f.detection_method})
+                              </div>
+                              <pre style={{ margin: "8px 0", whiteSpace: "pre-wrap" }}>{f.snippet}</pre>
+                              {f.evidence.length > 0 ? (
+                                <div>
+                                  <b>Evidence path</b>
+                                  {f.evidence.map((s, i) => (
+                                    <div key={i} style={{ fontFamily: "monospace", marginTop: 4 }}>
+                                      {i + 1}. [{s.role}] {s.file}:{s.line} &nbsp; {s.code}
+                                    </div>
+                                  ))}
+                                </div>
+                              ) : (
+                                <div style={{ color: "#666" }}>No evidence path (pattern match only).</div>
+                              )}
+                            </td>
+                          </tr>
+                        )}
+                      </Fragment>
                     ))}
                   </tbody>
                 </table>
