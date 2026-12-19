@@ -49,6 +49,14 @@ type ScanSummary = {
   python_files_scanned: number;
 };
 
+type LlmInfo = {
+  configured: boolean;
+  provider?: string;
+  model?: string;
+  sends_code_off_device?: boolean;
+  error?: string;
+};
+
 function TreeView({ node, depth }: { node: TreeNode; depth: number }) {
   return (
     <div>
@@ -75,6 +83,9 @@ export default function App() {
   const [scan, setScan] = useState<ScanSummary | null>(null);
   const [findings, setFindings] = useState<Finding[]>([]);
   const [openId, setOpenId] = useState<string | null>(null);
+  const [llm, setLlm] = useState<LlmInfo | null>(null);
+  const [showConsent, setShowConsent] = useState(false);
+  const [consent, setConsent] = useState(false);
 
   useEffect(() => {
     fetch(`${API}/health`)
@@ -146,6 +157,16 @@ export default function App() {
     } finally {
       setScanning(false);
     }
+  }
+
+  async function onExplainClick() {
+    try {
+      const r = await fetch(`${API}/llm/info`);
+      setLlm(await r.json());
+    } catch {
+      setLlm({ configured: false, error: "Could not reach the backend" });
+    }
+    setShowConsent(true);
   }
 
   return (
@@ -239,6 +260,57 @@ export default function App() {
                               ) : (
                                 <div style={{ color: "#666" }}>No evidence path (pattern match only).</div>
                               )}
+
+                              <div style={{ marginTop: 12 }}>
+                                {consent ? (
+                                  <span style={{ color: "#2a7" }}>
+                                    AI consent given. Explanation comes in step 6.3.
+                                  </span>
+                                ) : (
+                                  <button onClick={onExplainClick}>Explain with AI</button>
+                                )}
+                                {showConsent && llm && (
+                                  <div
+                                    style={{
+                                      marginTop: 8,
+                                      padding: 12,
+                                      border: "1px solid #888",
+                                      borderRadius: 6,
+                                    }}
+                                  >
+                                    <b>Send code to an AI?</b>
+                                    {llm.configured ? (
+                                      <>
+                                        <p>
+                                          Provider: {llm.provider} ({llm.model}).{" "}
+                                          {llm.sends_code_off_device
+                                            ? "The finding details and the nearby code lines will be sent to an external service."
+                                            : "Everything stays on this computer (local model)."}
+                                        </p>
+                                        <button
+                                          onClick={() => {
+                                            setConsent(true);
+                                            setShowConsent(false);
+                                          }}
+                                        >
+                                          I agree
+                                        </button>
+                                        <button
+                                          onClick={() => setShowConsent(false)}
+                                          style={{ marginLeft: 8 }}
+                                        >
+                                          Cancel
+                                        </button>
+                                      </>
+                                    ) : (
+                                      <p>
+                                        AI is not set up:{" "}
+                                        {llm.error ?? "add ANTHROPIC_API_KEY to backend/.env"}
+                                      </p>
+                                    )}
+                                  </div>
+                                )}
+                              </div>
                             </td>
                           </tr>
                         )}

@@ -1,3 +1,4 @@
+from app.api.llm import router as llm_router
 from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI
@@ -30,6 +31,7 @@ app.add_middleware(
 app.include_router(upload_router)
 app.include_router(projects_router)
 app.include_router(scans_router)
+app.include_router(llm_router)
 
 
 @app.get("/health")
