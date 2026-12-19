@@ -2,6 +2,7 @@ import { Fragment, useEffect, useState } from "react";
 import type { ChangeEvent } from "react";
 import { ExplanationPanel, FixPanel } from "./AiPanels";
 import type { Explanation, FixResult } from "./AiPanels";
+import { ChangeHistory, ChangeReview } from "./ChangePanel"; // 7.3b
 
 const API = "http://127.0.0.1:8000";
 
@@ -93,6 +94,7 @@ export default function App() {
   const [explainError, setExplainError] = useState("");
   const [fixes, setFixes] = useState<Record<string, FixResult>>({});
   const [fixingId, setFixingId] = useState<string | null>(null);
+  const [historyTick, setHistoryTick] = useState(0); // 7.3b
 
   useEffect(() => {
     fetch(`${API}/health`)
@@ -382,6 +384,16 @@ export default function App() {
 
                                 {explanations[f.id] && <ExplanationPanel data={explanations[f.id]} />}
                                 {fixes[f.id] && <FixPanel data={fixes[f.id]} file={f.file} />}
+                                {/* 7.3b: review the fix as a diff, accept, reject, restore */}
+                                {fixes[f.id] && scan && (
+                                  <ChangeReview
+                                    api={API}
+                                    scanId={scan.scan_id}
+                                    findingId={f.id}
+                                    fix={fixes[f.id]}
+                                    onChanged={() => setHistoryTick((t) => t + 1)}
+                                  />
+                                )}
                               </div>
                             </td>
                           </tr>
@@ -393,6 +405,9 @@ export default function App() {
               )}
             </div>
           )}
+
+          {/* 7.3b: history of proposed and applied changes */}
+          {scan && <ChangeHistory api={API} projectId={result.project_id} refresh={historyTick} />}
         </div>
       )}
     </div>

@@ -54,3 +54,25 @@ class FindingRecord(Base):
     evidence_json: Mapped[str] = mapped_column(Text, default="[]")
 
     scan: Mapped["Scan"] = relationship(back_populates="findings")
+
+
+class ChangeRecord(Base):
+    """A proposed fix and what happened to it (history)."""
+    __tablename__ = "changes"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"))
+    scan_id: Mapped[int] = mapped_column(ForeignKey("scans.id"))
+    finding_uid: Mapped[str] = mapped_column(String(100))
+    title: Mapped[str] = mapped_column(String(255), default="")
+    file: Mapped[str] = mapped_column(String(500))
+    line_start: Mapped[int]
+    line_end: Mapped[int]
+    status: Mapped[str] = mapped_column(String(20), default="proposed")  # proposed | applied | rejected | restored
+    original_text: Mapped[str] = mapped_column(Text, default="")
+    patched_text: Mapped[str] = mapped_column(Text, default="")
+    diff_text: Mapped[str] = mapped_column(Text, default="")
+    fix_json: Mapped[str] = mapped_column(Text, default="{}")
+    verification_json: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
