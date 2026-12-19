@@ -12,6 +12,7 @@ from app.services.consent import require_consent
 from app.services.explainer import ExplainError, code_context, explain_finding
 from app.services.fixer import propose_fix
 from app.services.prompt_safety import injection_warnings
+from app.services.validator import validate_fix
 
 router = APIRouter(tags=["explain"])
 
@@ -53,6 +54,10 @@ def fix(scan_id: int, finding_uid: str, body: ConsentRequest, db: Session = Depe
     try:
         finding, context = load_finding_and_context(db, scan_id, finding_uid)
         warnings = injection_warnings(finding, context)
-        return {**propose_fix(finding, context).model_dump(), "warnings": warnings}
+        proposal = propose_fix(finding, context)
+        source_dir = Path(db.get(Scan, scan_id).project.storage_path)
+        validation = validate_fix(source_dir, finding, proposal)
+        return {**proposal.model_dump(), "accepted": validation.ok,
+                "validation": validation.as_dict(), "warnings": warnings}
     except ExplainError as e:
         raise HTTPException(status_code=502, detail=str(e))
