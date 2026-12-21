@@ -10,6 +10,7 @@ from app.api.auth import current_user
 from app.api.explain import load_finding_and_context
 from app.db import get_db
 from app.models import ChangeRecord, Project, Scan, User
+from app.services.activity import record as record_activity
 from app.services import changes as ch
 from app.services.differ import side_by_side, unified_diff
 from app.services.fixer import FixProposal
@@ -65,6 +66,7 @@ def propose_change(scan_id: int, finding_uid: str, fix: FixProposal, db: Session
     db.add(c)
     db.commit()
     db.refresh(c)
+    record_activity(db, user, "change.propose", f"change:{c.id}", f"{c.file} lines {c.line_start}-{c.line_end}")
     return detail(c)
 
 
@@ -83,8 +85,9 @@ def transition(db: Session, change_id: int, action: str, user: User):
         else:
             ch.restore_change(c, source_of(db, c))
     except ch.ChangeError as e:
-        raise HTTPException(status_code=409, detail=str(e))
+                raise HTTPException(status_code=409, detail=str(e))
     db.commit()
+    record_activity(db, user, f"change.{action}", f"change:{c.id}", c.file)
     return detail(c)
 
 
@@ -125,4 +128,5 @@ def verify(change_id: int, db: Session = Depends(get_db), user: User = Depends(c
     result = verify_change(source_of(db, c), c, test_src=test_src)
     c.verification_json = json.dumps(result)
     db.commit()
+    record_activity(db, user, "change.verify", f"change:{c.id}", f"result: {result['label']}")
     return result

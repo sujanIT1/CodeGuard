@@ -1,15 +1,16 @@
 """Step 9.3a: administrator tools for managing accounts. Every route here needs the admin role."""
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.api.auth import public, require_admin
 from app.db import get_db
-from app.models import Project, User
+from app.models import ActivityLog, Project, User
 from app.services import auth as svc
+from app.services.activity import record as record_activity
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
@@ -53,6 +54,7 @@ def create_user(body: NewUser, db: Session = Depends(get_db), admin: User = Depe
         user = svc.create_user(db, body.username, body.password, body.role)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
+    record_activity(db, admin, "admin.user_create", f"user:{user.id}", f"{user.username} as {user.role}")
     return row(db, user)
 
 
@@ -71,6 +73,8 @@ def change_user(user_id: int, body: UserChange, db: Session = Depends(get_db),
     if body.is_active is not None:
         user.is_active = body.is_active
     db.commit()
+    changes = ", ".join(f"{k}={v}" for k, v in body.model_dump(exclude_none=True).items())
+    record_activity(db, admin, "admin.user_update", f"user:{user.id}", f"{user.username}: {changes}")
     return row(db, user)
 
 
@@ -83,4 +87,22 @@ def reset_password(user_id: int, body: NewPassword, db: Session = Depends(get_db
     user.password_hash = svc.hash_password(body.password)
     db.commit()
     svc.limiter.reset(user.username)        # a locked-out person can try again straight away
+    record_activity(db, admin, "admin.password_reset", f"user:{user.id}", user.username)
     return row(db, user)
+
+
+@router.get("/activity")
+def activity(limit: int = Query(50, ge=1, le=200), offset: int = Query(0, ge=0),
+             action: str = "", username: str = "",
+             db: Session = Depends(get_db), admin: User = Depends(require_admin)):
+    """Newest first. `action` matches the start (for example `change` or `change.accept`)."""
+    query = select(ActivityLog)
+    if action:
+        query = query.where(ActivityLog.action.startswith(action))
+    if username:
+        query = query.where(ActivityLog.username == svc.clean_username(username))
+    total = db.scalar(select(func.count()).select_from(query.subquery()))
+    rows = db.scalars(query.order_by(ActivityLog.id.desc()).limit(limit).offset(offset)).all()
+    return {"total": total, "items": [
+        {"id": r.id, "at": r.created_at.isoformat(), "username": r.username, "action": r.action,
+         "target": r.target, "detail": r.detail} for r in rows]}

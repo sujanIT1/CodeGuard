@@ -90,3 +90,16 @@ class User(Base):
     is_active: Mapped[bool] = mapped_column(default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class ActivityLog(Base):
+    """Step 9.3b: who did what and when. Rows are only ever added, never edited."""
+    __tablename__ = "activity_log"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    user_id: Mapped[int | None] = mapped_column(nullable=True)           # empty for a failed login
+    username: Mapped[str] = mapped_column(String(32), default="", index=True)
+    action: Mapped[str] = mapped_column(String(40), index=True)           # e.g. scan.run, change.accept
+    target: Mapped[str] = mapped_column(String(100), default="")          # e.g. project:3, change:7
+    detail: Mapped[str] = mapped_column(String(300), default="")

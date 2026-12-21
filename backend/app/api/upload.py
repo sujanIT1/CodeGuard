@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.api.auth import current_user
 from app.db import get_db
 from app.models import Project, User
+from app.services.activity import record as record_activity
 from app.services.extractor import UnsafeZipError, safe_extract
 
 router = APIRouter(prefix="/projects", tags=["projects"])
@@ -50,10 +51,12 @@ def upload_project(file: UploadFile = File(...), db: Session = Depends(get_db),
             db.delete(project)
             db.commit()
             shutil.rmtree(STORAGE_DIR / str(project_id), ignore_errors=True)
+            record_activity(db, user, "project.upload_rejected", detail=f"{filename}: {e}")
             raise HTTPException(status_code=400, detail=str(e))
 
         project.storage_path = str(source_dir)
         db.commit()
+        record_activity(db, user, "project.upload", f"project:{project_id}", f"{filename}, {file_count} files")
         return {
             "project_id": project_id,
             "name": project.name,

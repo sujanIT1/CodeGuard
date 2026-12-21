@@ -10,6 +10,7 @@ from app.api.access import project_for, scan_for
 from app.api.auth import current_user
 from app.db import get_db
 from app.models import FindingRecord, Project, Scan, User
+from app.services.activity import record as record_activity
 from app.schemas.finding import Category, Confidence, Severity
 from app.services.detector import detect_project
 from app.services.scanner import run_scan
@@ -80,6 +81,8 @@ def start_scan(project_id: int, db: Session = Depends(get_db), user: User = Depe
         by_category[f.category.value] = by_category.get(f.category.value, 0) + 1
         by_severity[f.severity.value] = by_severity.get(f.severity.value, 0) + 1
 
+    record_activity(db, user, "scan.run", f"scan:{scan.id}",
+                    f"project {project.id}: {len(result.findings)} findings")
     return {
         "scan_id": scan.id,
         "project_id": project.id,

@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.db import get_db
 from app.models import User
+from app.services.activity import record as record_activity
 from app.services import auth as svc
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -54,10 +55,12 @@ def login(body: LoginBody, db: Session = Depends(get_db)):
     password_ok = svc.verify_password(body.password, user.password_hash if user else svc.DUMMY_HASH)
     if not (user and password_ok and user.is_active):
         svc.limiter.fail(name)
+        record_activity(db, None, "auth.login_failed", detail=f"username: {name[:32]}")
         raise HTTPException(status_code=401, detail=BAD_LOGIN)
     svc.limiter.reset(name)
     user.last_login_at = datetime.now(timezone.utc)
     db.commit()
+    record_activity(db, user, "auth.login")
     return {"token": svc.make_token(user.id), "user": public(user)}
 
 
