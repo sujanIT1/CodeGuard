@@ -8,8 +8,9 @@ from sqlalchemy.orm import Session
 
 from app.api.auth import public, require_admin
 from app.db import get_db
-from app.models import ActivityLog, Project, User
+from app.models import ActivityLog, FindingRecord, Project, Scan, User
 from app.services import auth as svc
+from app.services import system_status
 from app.services.activity import record as record_activity
 
 router = APIRouter(prefix="/admin", tags=["admin"])
@@ -106,3 +107,32 @@ def activity(limit: int = Query(50, ge=1, le=200), offset: int = Query(0, ge=0),
     return {"total": total, "items": [
         {"id": r.id, "at": r.created_at.isoformat(), "username": r.username, "action": r.action,
          "target": r.target, "detail": r.detail} for r in rows]}
+
+
+@router.get("/overview")
+def overview(db: Session = Depends(get_db), admin: User = Depends(require_admin)):
+    """Every project and the latest scans with their owners. Server paths are never shown."""
+    scan_counts = dict(db.execute(select(Scan.project_id, func.count()).group_by(Scan.project_id)).all())
+    finding_counts = dict(db.execute(select(FindingRecord.scan_id, func.count()).group_by(FindingRecord.scan_id)).all())
+    owners = dict(db.execute(select(User.id, User.username)).all())
+    projects = db.scalars(select(Project).order_by(Project.id.desc())).all()
+    scans = db.scalars(select(Scan).order_by(Scan.id.desc()).limit(50)).all()
+    names = {p.id: p for p in projects}
+    return {
+        "totals": {"users": db.scalar(select(func.count()).select_from(User)),
+                   "projects": len(projects),
+                   "scans": db.scalar(select(func.count()).select_from(Scan))},
+        "projects": [{"id": p.id, "name": p.name, "owner": owners.get(p.owner_id, "(none)"),
+                      "created_at": p.created_at.isoformat(), "scan_count": scan_counts.get(p.id, 0)}
+                     for p in projects],
+        "recent_scans": [{"id": sc.id, "project_id": sc.project_id,
+                          "project": names[sc.project_id].name if sc.project_id in names else "",
+                          "owner": owners.get(names[sc.project_id].owner_id, "(none)") if sc.project_id in names else "",
+                          "status": sc.status, "started_at": sc.started_at.isoformat(),
+                          "finding_count": finding_counts.get(sc.id, 0)} for sc in scans],
+    }
+
+
+@router.get("/system")
+def system(admin: User = Depends(require_admin)):
+    return system_status.system_status()
