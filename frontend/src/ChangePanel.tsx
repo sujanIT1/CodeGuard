@@ -1,3 +1,4 @@
+import { authFetch } from "./auth/api";
 // Step 7: review a fix as a diff, accept, reject, restore, verify, and see the history.
 import { useCallback, useEffect, useState } from "react";
 import type { FixResult } from "./AiPanels";
@@ -90,7 +91,7 @@ export function ChangeReview(props: {
   const [err, setErr] = useState("");
 
   const call = async (path: string, init: RequestInit) => {
-    const r = await fetch(`${api}${path}`, init);
+    const r = await authFetch(`${api}${path}`, init);
     const d = await r.json();
     if (!r.ok) throw new Error(typeof d.detail === "string" ? d.detail : "The fix was refused by the checks");
     return d;
@@ -160,7 +161,7 @@ export function ChangeHistory({ api, projectId, refresh }: { api: string; projec
   const [rows, setRows] = useState<Change[]>([]);
 
   const load = useCallback(() => {
-    fetch(`${api}/projects/${projectId}/changes`)
+    authFetch(`${api}/projects/${projectId}/changes`)
       .then((r) => r.json())
       .then(setRows)
       .catch(() => setRows([]));

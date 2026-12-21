@@ -5,7 +5,7 @@ import type { Explanation, FixResult } from "./AiPanels";
 import { ChangeHistory, ChangeReview } from "./ChangePanel"; // 7.3b
 import Dashboard from "./Dashboard"; // 8.2
 
-const API = "http://127.0.0.1:8000";
+import { API, authFetch } from "./auth/api";
 
 type TreeNode = {
   name: string;
@@ -128,7 +128,7 @@ export default function App() {
       const form = new FormData();
       form.append("file", file);
 
-      const uploadRes = await fetch(`${API}/projects/upload`, {
+      const uploadRes = await authFetch(`${API}/projects/upload`, {
         method: "POST",
         body: form,
       });
@@ -137,7 +137,7 @@ export default function App() {
         throw new Error(uploadData.detail ?? "Upload failed");
       }
 
-      const treeRes = await fetch(`${API}/projects/${uploadData.project_id}/tree`);
+      const treeRes = await authFetch(`${API}/projects/${uploadData.project_id}/tree`);
       const treeData = await treeRes.json();
       if (!treeRes.ok) {
         throw new Error(treeData.detail ?? "Could not load the project tree");
@@ -155,13 +155,13 @@ export default function App() {
     setScanning(true);
     setError("");
     try {
-      const scanRes = await fetch(`${API}/projects/${result.project_id}/scan`, {
+      const scanRes = await authFetch(`${API}/projects/${result.project_id}/scan`, {
         method: "POST",
       });
       const scanData = await scanRes.json();
       if (!scanRes.ok) throw new Error(scanData.detail ?? "Scan failed");
 
-      const fRes = await fetch(`${API}/scans/${scanData.scan_id}/findings`);
+      const fRes = await authFetch(`${API}/scans/${scanData.scan_id}/findings`);
       const fData = await fRes.json();
       if (!fRes.ok) throw new Error(fData.detail ?? "Could not load findings");
 
@@ -180,7 +180,7 @@ export default function App() {
 
   async function onExplainClick() {
     try {
-      const r = await fetch(`${API}/llm/info`);
+      const r = await authFetch(`${API}/llm/info`);
       setLlm(await r.json());
     } catch {
       setLlm({ configured: false, error: "Could not reach the backend" });
@@ -193,7 +193,7 @@ export default function App() {
     setExplainingId(f.id);
     setExplainError("");
     try {
-      const r = await fetch(`${API}/scans/${scan.scan_id}/findings/${f.id}/explain`, {
+      const r = await authFetch(`${API}/scans/${scan.scan_id}/findings/${f.id}/explain`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ consent: true }),
@@ -214,7 +214,7 @@ export default function App() {
     setFixingId(f.id);
     setExplainError("");
     try {
-      const r = await fetch(`${API}/scans/${scan.scan_id}/findings/${f.id}/fix`, {
+      const r = await authFetch(`${API}/scans/${scan.scan_id}/findings/${f.id}/fix`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ consent: true }),

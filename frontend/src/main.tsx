@@ -3,8 +3,10 @@ import { createRoot } from 'react-dom/client'
 import './design/fonts'
 import './design/tokens.css'
 import './design/base.css'
+import './design/app.css'
 import App from './App.tsx'
 import DesignSystem from './design/DesignSystem.tsx'
+import Shell from './Shell.tsx'
 import { AuthProvider } from './auth/AuthContext.tsx'
 import RequireLogin from './auth/RequireLogin.tsx'
 
@@ -15,7 +17,9 @@ createRoot(document.getElementById('root')!).render(
     ) : (
       <AuthProvider>
         <RequireLogin>
-          <App />
+          <Shell>
+            <App />
+          </Shell>
         </RequireLogin>
       </AuthProvider>
     )}

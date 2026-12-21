@@ -1,3 +1,4 @@
+import { authFetch } from "./auth/api";
 import { useEffect, useState } from "react";
 
 type Counts = Record<string, number>;
@@ -60,7 +61,7 @@ export default function Dashboard({
   const [error, setError] = useState("");
 
   useEffect(() => {
-    fetch(`${api}/projects/${projectId}/dashboard`)
+    authFetch(`${api}/projects/${projectId}/dashboard`)
       .then(async (r) => {
         const d = await r.json();
         if (!r.ok) throw new Error(d.detail ?? "Could not load the dashboard");
