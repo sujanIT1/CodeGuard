@@ -6,7 +6,8 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app import models  # noqa: F401  (registers the tables)
-from app.api.auth import current_user, router as auth_router  # 9.1
+from app.api.admin import router as admin_router  # 9.3a
+from app.api.auth import current_user, require_admin, router as auth_router  # 9.1
 from app.api.changes import router as changes_router
 from app.api.dashboard import router as dashboard_router  # 8.2
 from app.api.explain import router as explain_router
@@ -45,6 +46,7 @@ app.include_router(explain_router, dependencies=LOGIN_REQUIRED)
 app.include_router(changes_router, dependencies=LOGIN_REQUIRED)
 app.include_router(dashboard_router, dependencies=LOGIN_REQUIRED)  # 8.2
 app.include_router(report_router, dependencies=LOGIN_REQUIRED)  # 8.3
+app.include_router(admin_router, dependencies=[Depends(require_admin)])  # 9.3a: administrators only
 
 
 @app.get("/health")

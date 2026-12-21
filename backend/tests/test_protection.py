@@ -51,7 +51,7 @@ def test_every_route_except_the_public_ones_demands_a_login(env):
     assert len(routes) >= 15                      # the check really covers the whole API
     for method, path in routes:
         url = path.replace("{project_id}", "1").replace("{scan_id}", "1") \
-                  .replace("{finding_uid}", "x").replace("{change_id}", "1")
+                  .replace("{finding_uid}", "x").replace("{change_id}", "1").replace("{user_id}", "1")
         r = c.request(method, url)
         assert r.status_code == 401, f"{method} {path} is not protected (got {r.status_code})"
 
