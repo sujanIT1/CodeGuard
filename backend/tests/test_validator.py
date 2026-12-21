@@ -117,6 +117,7 @@ def test_endpoint_reports_validation(monkeypatch, project, proposal, accepted):
                         lambda db, scan_id, uid: (dict(SQL_FINDING, title="t", severity="high",
                                                        confidence="likely", evidence=[]), "ctx"))
     monkeypatch.setattr(explain_api, "propose_fix", lambda finding, context: proposal)
+    monkeypatch.setattr(explain_api, "scan_for", lambda db, user, scan_id: None)  # ownership has its own tests
     app.dependency_overrides[explain_api.get_db] = lambda: FakeDB()
     try:
         r = TestClient(app).post("/scans/1/findings/abc/fix", json={"consent": True})

@@ -4,18 +4,19 @@ from fastapi.responses import HTMLResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.api.access import scan_for
+from app.api.auth import current_user
 from app.db import get_db
-from app.models import ChangeRecord, FindingRecord, Project, Scan
+from app.models import ChangeRecord, FindingRecord, Project, Scan, User
 from app.services.report import build_report
 
 router = APIRouter(tags=["report"])
 
 
 @router.get("/scans/{scan_id}/report", response_class=HTMLResponse)
-def scan_report(scan_id: int, download: bool = False, db: Session = Depends(get_db)):
-    scan = db.get(Scan, scan_id)
-    if scan is None:
-        raise HTTPException(status_code=404, detail="Scan not found")
+def scan_report(scan_id: int, download: bool = False, db: Session = Depends(get_db),
+                user: User = Depends(current_user)):
+    scan = scan_for(db, user, scan_id)
     project = db.get(Project, scan.project_id)
 
     findings = db.scalars(select(FindingRecord).where(FindingRecord.scan_id == scan_id)).all()

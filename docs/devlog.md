@@ -1,4 +1,17 @@
 # CODEGUARD Development Log
+## Step 2: Upload and extraction
+Built: safe ZIP extractor (path traversal, symlinks, size and file limits), upload endpoint, project detection, file tree, upload page.
+Test: malicious ZIP rejected, normal ZIP shows its tree.
+
+## Step 3: Programming error detection
+Built: detector base class, syntax detector, Ruff wrapper, scan endpoint. Problem: Ruff 0.17.7 reports syntax errors as "invalid-syntax", so they were reported twice; fixed.
+
+## Step 4: Security detectors
+Built: hardcoded secrets, SQL injection, command injection, extra patterns. Problem: three detectors were not registered in scanner.py; the project test found it.
+
+## Step 8: Dependencies, dashboard, report, evaluation
+Built: OSV check, dashboard, HTML report, 6 evaluation projects, demo app.
+Result: TP 39, FP 2, FN 1; precision 0.95, recall 0.97, F1 0.96.
 
 ## Step 1: Setup and schema
 Date: 17 Dec 2026

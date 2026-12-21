@@ -6,8 +6,10 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.api.access import project_for, scan_for
+from app.api.auth import current_user
 from app.db import get_db
-from app.models import FindingRecord, Project, Scan
+from app.models import FindingRecord, Project, Scan, User
 from app.schemas.finding import Category, Confidence, Severity
 from app.services.detector import detect_project
 from app.services.scanner import run_scan
@@ -17,10 +19,8 @@ router = APIRouter(tags=["scans"])
 
 
 @router.post("/projects/{project_id}/scan")
-def start_scan(project_id: int, db: Session = Depends(get_db)):
-    project = db.get(Project, project_id)
-    if project is None:
-        raise HTTPException(status_code=404, detail="Project not found")
+def start_scan(project_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    project = project_for(db, user, project_id)
 
     source_dir = Path(project.storage_path)
     if not project.storage_path or not source_dir.is_dir():
@@ -99,10 +99,9 @@ def get_findings(
     severity: Severity | None = None,
     confidence: Confidence | None = None,
     db: Session = Depends(get_db),
+    user: User = Depends(current_user),
 ):
-    scan = db.get(Scan, scan_id)
-    if scan is None:
-        raise HTTPException(status_code=404, detail="Scan not found")
+    scan = scan_for(db, user, scan_id)
 
     query = select(FindingRecord).where(FindingRecord.scan_id == scan_id)
     if category is not None:

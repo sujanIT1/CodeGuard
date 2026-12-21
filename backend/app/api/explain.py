@@ -6,8 +6,10 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.api.access import scan_for
+from app.api.auth import current_user
 from app.db import get_db
-from app.models import FindingRecord, Scan
+from app.models import FindingRecord, Scan, User
 from app.services.consent import require_consent
 from app.services.explainer import ExplainError, code_context, explain_finding
 from app.services.fixer import propose_fix
@@ -38,8 +40,10 @@ def load_finding_and_context(db: Session, scan_id: int, finding_uid: str):
 
 
 @router.post("/scans/{scan_id}/findings/{finding_uid}/explain")
-def explain(scan_id: int, finding_uid: str, body: ConsentRequest, db: Session = Depends(get_db)):
-    require_consent(body.consent)  # nothing is read or sent before this passes
+def explain(scan_id: int, finding_uid: str, body: ConsentRequest, db: Session = Depends(get_db),
+            user: User = Depends(current_user)):
+    require_consent(body.consent)
+    scan_for(db, user, scan_id)  # 9.2b: someone else's scan answers "not found" # nothing is read or sent before this passes
     try:
         finding, context = load_finding_and_context(db, scan_id, finding_uid)
         warnings = injection_warnings(finding, context)
@@ -49,8 +53,10 @@ def explain(scan_id: int, finding_uid: str, body: ConsentRequest, db: Session = 
 
 
 @router.post("/scans/{scan_id}/findings/{finding_uid}/fix")
-def fix(scan_id: int, finding_uid: str, body: ConsentRequest, db: Session = Depends(get_db)):
+def fix(scan_id: int, finding_uid: str, body: ConsentRequest, db: Session = Depends(get_db),
+        user: User = Depends(current_user)):
     require_consent(body.consent)
+    scan_for(db, user, scan_id)  # 9.2b
     try:
         finding, context = load_finding_and_context(db, scan_id, finding_uid)
         warnings = injection_warnings(finding, context)

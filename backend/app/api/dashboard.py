@@ -3,8 +3,10 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.api.access import project_for
+from app.api.auth import current_user
 from app.db import get_db
-from app.models import ChangeRecord, FindingRecord, Project, Scan
+from app.models import ChangeRecord, FindingRecord, Project, Scan, User
 
 router = APIRouter(tags=["dashboard"])
 
@@ -20,10 +22,8 @@ def _counts(db: Session, scan_id: int, column) -> dict[str, int]:
 
 
 @router.get("/projects/{project_id}/dashboard")
-def project_dashboard(project_id: int, db: Session = Depends(get_db)):
-    project = db.get(Project, project_id)
-    if project is None:
-        raise HTTPException(status_code=404, detail="Project not found")
+def project_dashboard(project_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    project = project_for(db, user, project_id)
 
     scans = db.scalars(
         select(Scan).where(Scan.project_id == project_id).order_by(Scan.id.desc())

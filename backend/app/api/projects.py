@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.api.access import project_for
 from app.api.auth import current_user
 from app.db import get_db
 from app.models import FindingRecord, Project, Scan, User
@@ -34,10 +35,8 @@ def list_projects(db: Session = Depends(get_db), user: User = Depends(current_us
 
 
 @router.get("/{project_id}/tree")
-def get_project_tree(project_id: int, db: Session = Depends(get_db)):
-    project = db.get(Project, project_id)
-    if project is None:
-        raise HTTPException(status_code=404, detail="Project not found")
+def get_project_tree(project_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    project = project_for(db, user, project_id)
 
     source_dir = Path(project.storage_path)
     if not project.storage_path or not source_dir.is_dir():

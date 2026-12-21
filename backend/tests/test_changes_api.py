@@ -90,7 +90,7 @@ def test_history_lists_every_change_newest_first(client):
     assert [h["status"] for h in history] == ["applied", "rejected"]
     assert history[0]["id"] == second["id"]
     assert history[0]["verified"] is False
-    assert c.get("/projects/999/changes").json() == []
+    assert c.get("/projects/999/changes").status_code == 404   # no such proj
 
 
 def test_verify_endpoint_returns_label_and_saves_it(client, monkeypatch):

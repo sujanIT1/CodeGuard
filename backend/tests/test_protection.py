@@ -68,7 +68,8 @@ def test_a_valid_login_gets_through(env):
     c, db = env
     user = svc.create_user(db, "sujan", PASSWORD)
     headers = {"Authorization": f"Bearer {svc.make_token(user.id)}"}
-    assert c.get("/projects/1/changes", headers=headers).status_code == 200
+    assert c.get("/projects/1/changes", headers=headers).status_code == 404   # logged in; project 1 does not exist
+    assert c.get("/projects", headers=headers).status_code == 200
     assert c.get("/health").status_code == 200    # health stays public
 
 
