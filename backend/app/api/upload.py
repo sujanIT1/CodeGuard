@@ -5,8 +5,9 @@ from pathlib import Path
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from sqlalchemy.orm import Session
 
+from app.api.auth import current_user
 from app.db import get_db
-from app.models import Project
+from app.models import Project, User
 from app.services.extractor import UnsafeZipError, safe_extract
 
 router = APIRouter(prefix="/projects", tags=["projects"])
@@ -16,7 +17,8 @@ MAX_UPLOAD_SIZE = 50 * 1024 * 1024  # 50 MB
 
 
 @router.post("/upload")
-def upload_project(file: UploadFile = File(...), db: Session = Depends(get_db)):
+def upload_project(file: UploadFile = File(...), db: Session = Depends(get_db),
+      user: User = Depends(current_user)):
     filename = Path(file.filename or "").name
     if not filename.lower().endswith(".zip"):
         raise HTTPException(status_code=400, detail="Only .zip files are allowed")
@@ -34,7 +36,7 @@ def upload_project(file: UploadFile = File(...), db: Session = Depends(get_db)):
                 tmp.write(chunk)
 
         # 2. Create the project record.
-        project = Project(name=Path(filename).stem, original_filename=filename)
+        project = Project(name=Path(filename).stem, original_filename=filename, owner_id=user.id)
         db.add(project)
         db.commit()
         db.refresh(project)
