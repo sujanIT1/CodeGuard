@@ -1,26 +1,17 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { useAuth } from "./auth/AuthContext";
 import AdminPage from "./admin/AdminPage";
-
-function useHash() {
-  const [hash, setHash] = useState(location.hash || "#/projects");
-  useEffect(() => {
-    const on = () => setHash(location.hash || "#/projects");
-    window.addEventListener("hashchange", on);
-    return () => window.removeEventListener("hashchange", on);
-  }, []);
-  return hash;
-}
+import { useRoute } from "./router";
 
 export default function Shell({ children }: { children: ReactNode }) {
   const { user, logout } = useAuth();
-  const hash = useHash();
+  const route = useRoute();
   const isAdmin = user?.role === "admin";
-  const onAdmin = hash.startsWith("#/admin") && isAdmin; // non-admins always land on Projects
+  const onAdmin = route.name === "admin" && isAdmin; // non-admins always land on Projects
 
   useEffect(() => {
     document.title = (onAdmin ? "Admin" : "Projects") + " · CodeGuard";
-  }, [onAdmin]);
+  }, [onAdmin, route.name]);
 
   return (
     <>

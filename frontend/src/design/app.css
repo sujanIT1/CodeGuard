@@ -32,3 +32,21 @@
   .shell-bar nav { order: 3; flex-basis: 100%; }
   .shell-user { margin-left: auto; }
 }
+
+
+/* projects page (9.8a) */
+.projects-head { padding-top: var(--s5); align-items: end; }
+.projects-head h1 { margin-top: var(--s3); }
+.upload { display: flex; flex-wrap: wrap; gap: var(--s3); align-items: center; }
+.upload input[type="file"] { font: var(--fs-small) var(--mono); max-width: 100%; }
+.upload .note { flex-basis: 100%; margin: 0; font-size: var(--fs-small); color: var(--ink-3); }
+.upload .login-error.note { color: var(--accent); }
+.proj-list { list-style: none; margin: 0; padding: 0; border-bottom: 1px solid var(--rule); }
+.proj-row { display: grid; grid-template-columns: 1fr auto; gap: var(--s1) var(--s4); padding: var(--s3) 0;
+  border-top: 1px solid var(--rule); text-decoration: none; align-items: baseline; }
+.proj-row:hover .proj-name { color: var(--accent); }
+.proj-name { font: 400 var(--fs-h2)/1.1 var(--serif); letter-spacing: -0.01em; }
+.proj-meta { font: 500 var(--fs-label)/1.6 var(--mono); text-transform: uppercase; letter-spacing: .06em; color: var(--ink-3); text-align: right; }
+.proj-sub { grid-column: 1 / -1; font-size: var(--fs-small); color: var(--ink-2); }
+.empty { padding: var(--s4) 0; color: var(--ink-2); max-width: 44ch; margin: 0; }
+@media (max-width: 800px) { .proj-row { grid-template-columns: 1fr; } .proj-meta { text-align: left; } }

@@ -1,5 +1,4 @@
 import { Fragment, useEffect, useState } from "react";
-import type { ChangeEvent } from "react";
 import { ExplanationPanel, FixPanel } from "./AiPanels";
 import type { Explanation, FixResult } from "./AiPanels";
 import { ChangeHistory, ChangeReview } from "./ChangePanel"; // 7.3b
@@ -77,10 +76,8 @@ function TreeView({ node, depth }: { node: TreeNode; depth: number }) {
   );
 }
 
-export default function App() {
-  const [backend, setBackend] = useState("checking...");
-  const [file, setFile] = useState<File | null>(null);
-  const [loading, setLoading] = useState(false);
+export default function App({ projectId }: { projectId: number }) {
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [result, setResult] = useState<TreeResponse | null>(null);
   const [scanning, setScanning] = useState(false);
@@ -100,55 +97,25 @@ export default function App() {
   const [fSeverity, setFSeverity] = useState("all");
   const [fConfidence, setFConfidence] = useState("all");
 
+  // 9.8a: the project is opened by its number (the upload now lives on the Projects page)
   useEffect(() => {
-    fetch(`${API}/health`)
-      .then((r) => r.json())
-      .then((d) => setBackend(d.status))
-      .catch(() => setBackend("unreachable"));
-  }, []);
-
-  function onFileChange(e: ChangeEvent<HTMLInputElement>) {
-    setFile(e.target.files?.[0] ?? null);
-    setError("");
-  }
-
-  async function onUpload() {
-    if (!file) return;
-    setLoading(true);
-    setError("");
-    setResult(null);
-    setScan(null);
-    setFindings([]);
-    setOpenId(null);
-    setExplanations({});
-    setFixes({});
-    setExplainError("");
-
-    try {
-      const form = new FormData();
-      form.append("file", file);
-
-      const uploadRes = await authFetch(`${API}/projects/upload`, {
-        method: "POST",
-        body: form,
+    let alive = true;
+    authFetch(`${API}/projects/${projectId}/tree`)
+      .then(async (r) => {
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(d.detail ?? "Could not load this project");
+        if (alive) setResult(d);
+      })
+      .catch((e) => {
+        if (alive) setError(e instanceof Error ? e.message : "Something went wrong");
+      })
+      .finally(() => {
+        if (alive) setLoading(false);
       });
-      const uploadData = await uploadRes.json();
-      if (!uploadRes.ok) {
-        throw new Error(uploadData.detail ?? "Upload failed");
-      }
-
-      const treeRes = await authFetch(`${API}/projects/${uploadData.project_id}/tree`);
-      const treeData = await treeRes.json();
-      if (!treeRes.ok) {
-        throw new Error(treeData.detail ?? "Could not load the project tree");
-      }
-      setResult(treeData);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Something went wrong");
-    } finally {
-      setLoading(false);
-    }
-  }
+    return () => {
+      alive = false;
+    };
+  }, [projectId]);
 
   async function onScan() {
     if (!result) return;
@@ -239,14 +206,8 @@ export default function App() {
 
   return (
     <div style={{ padding: 24, fontFamily: "sans-serif", maxWidth: 800, margin: "0 auto", textAlign: "left" }}>
-      <h1>CODEGUARD</h1>
-      <p>backend: {backend}</p>
-
-      <h2>Upload a project</h2>
-      <input type="file" accept=".zip" onChange={onFileChange} />
-      <button onClick={onUpload} disabled={!file || loading} style={{ marginLeft: 8 }}>
-        {loading ? "Uploading..." : "Upload"}
-      </button>
+      <p><a href="#/projects">← All projects</a></p>
+      {loading && <p>Loading project…</p>}
 
       {error && (
         <p style={{ color: "crimson", marginTop: 16 }}>Error: {error}</p>

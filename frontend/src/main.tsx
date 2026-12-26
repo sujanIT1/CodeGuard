@@ -4,7 +4,7 @@ import './design/fonts'
 import './design/tokens.css'
 import './design/base.css'
 import './design/app.css'
-import App from './App.tsx'
+import Pages from './pages/Pages.tsx'
 import DesignSystem from './design/DesignSystem.tsx'
 import Shell from './Shell.tsx'
 import { AuthProvider } from './auth/AuthContext.tsx'
@@ -18,7 +18,7 @@ createRoot(document.getElementById('root')!).render(
       <AuthProvider>
         <RequireLogin>
           <Shell>
-            <App />
+            <Pages/>
           </Shell>
         </RequireLogin>
       </AuthProvider>
