@@ -50,3 +50,31 @@
 .proj-sub { grid-column: 1 / -1; font-size: var(--fs-small); color: var(--ink-2); }
 .empty { padding: var(--s4) 0; color: var(--ink-2); max-width: 44ch; margin: 0; }
 @media (max-width: 800px) { .proj-row { grid-template-columns: 1fr; } .proj-meta { text-align: left; } }
+
+
+/* project page (9.8b) */
+.project-head { padding-top: var(--s5); }
+.project-head .back { text-decoration: none; display: inline-block; }
+.project-head .back:hover { color: var(--accent); }
+.project-head h1 { margin: var(--s3) 0 var(--s3); word-break: break-word; }
+.facts { font: 500 var(--fs-small) var(--mono); color: var(--ink-2); margin: 0 0 var(--s4); }
+
+.sev-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: var(--s3); border-bottom: 2px solid var(--ink); padding-bottom: var(--s3); }
+.sev-num { font: 400 clamp(2.2rem, 5vw, 3.6rem)/1 var(--serif); font-variant-numeric: tabular-nums; }
+.sev-num.zero { color: var(--rule); }
+.scan-line { margin: var(--s3) 0 var(--s4); font-size: var(--fs-small); color: var(--ink-2); }
+.actions { display: flex; flex-wrap: wrap; gap: var(--s2); margin: var(--s3) 0; }
+.warnings { margin: var(--s3) 0; padding-left: var(--s4); font-size: var(--fs-small); color: var(--ink-2); }
+.history { margin-top: var(--s5); }
+.history ol { list-style: none; margin: var(--s2) 0 0; padding: 0; border-bottom: 1px solid var(--rule); }
+.history-item { display: flex; justify-content: space-between; gap: var(--s3); width: 100%; text-align: left; cursor: pointer;
+  font: var(--fs-small) var(--sans); padding: 10px 0; background: none; border: 0; border-top: 1px solid var(--rule); color: var(--ink); }
+.history-item:hover { color: var(--accent); }
+.history-item[aria-current="true"] { box-shadow: inset 3px 0 0 var(--accent); padding-left: var(--s3); }
+
+.tree { list-style: none; margin: 0; padding-left: var(--s3); font: var(--fs-small)/1.7 var(--mono); }
+section > div > .tree { padding-left: 0; max-height: 26rem; overflow: auto; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); padding: var(--s2) 0; }
+.tree-item { display: flex; justify-content: space-between; gap: var(--s3); }
+.tree-item.dir { font-weight: 600; }
+.tree-size { color: var(--ink-3); font-variant-numeric: tabular-nums; }
+@media (max-width: 800px) { .sev-row { grid-template-columns: repeat(3, 1fr); row-gap: var(--s4); } }
