@@ -1,4 +1,4 @@
-// Step 6.7: AI explanation panel and fix panel (with the 4 validation gates).
+// Step 6.7 + 9.9b: AI explanation panel and fix panel (with the validation gates).
 
 export type Explanation = {
   summary: string;
@@ -33,48 +33,58 @@ const GATE_LABELS: [string, string][] = [
   ["no_new_ruff_errors", "No new Ruff errors"],
 ];
 
-const box = {
-  marginTop: 12,
-  padding: 12,
-  background: "#fff",
-  color: "#222",
-  border: "1px solid #bbb",
-  borderRadius: 6,
-} as const;
-
 function Warnings({ items }: { items?: string[] }) {
   if (!items || items.length === 0) return null;
   return (
-    <div style={{ background: "#fff3cd", color: "#664d03", padding: 8, borderRadius: 4, marginBottom: 8 }}>
-      <b>Warning:</b>
+    <div className="notice" role="note">
+      <div className="label">Warning</div>
       {items.map((w, i) => (
-        <div key={i}>{w}</div>
+        <p key={i}>{w}</p>
       ))}
     </div>
   );
 }
 
 export function ExplanationPanel({ data }: { data: Explanation }) {
+  const rows: [string, string][] = [
+    ["Why it is vulnerable", data.why_vulnerable],
+    ["Attack example", data.attack_example],
+    ["Impact", data.impact],
+    ["Recommended fix", data.recommended_fix],
+  ];
   return (
-    <div style={box}>
-      <b>AI explanation</b>
+    <section className="ai-panel" aria-label="AI explanation">
+      <div className="ai-head">
+        <span className="label">AI explanation</span>
+        <span className="tag">AI-written, check it</span>
+      </div>
       <Warnings items={data.warnings} />
-      <p><b>Summary:</b> {data.summary}</p>
-      <p><b>Why it is vulnerable:</b> {data.why_vulnerable}</p>
-      <p><b>Attack example:</b> {data.attack_example}</p>
-      <p><b>Impact:</b> {data.impact}</p>
-      <p><b>Recommended fix:</b> {data.recommended_fix}</p>
-      {data.references.length > 0 && <p><b>References:</b> {data.references.join(", ")}</p>}
-    </div>
+      <p className="ai-summary">{data.summary}</p>
+      <dl className="facts-list">
+        {rows.map(([term, text]) => (
+          <div key={term} className="facts-row">
+            <dt>{term}</dt>
+            <dd>{text}</dd>
+          </div>
+        ))}
+        {data.references.length > 0 && (
+          <div className="facts-row">
+            <dt>References</dt>
+            <dd>{data.references.join(", ")}</dd>
+          </div>
+        )}
+      </dl>
+    </section>
   );
 }
 
-function CodeLines({ text, sign, bg }: { text: string; sign: string; bg: string }) {
+function DiffLines({ text, sign }: { text: string; sign: "+" | "-" }) {
   return (
     <>
       {text.split("\n").map((line, i) => (
-        <div key={i} style={{ background: bg, fontFamily: "monospace", whiteSpace: "pre-wrap" }}>
-          {sign} {line}
+        <div key={i} className={"diff-line " + (sign === "+" ? "add" : "del")}>
+          <span className="diff-sign" aria-label={sign === "+" ? "added" : "removed"}>{sign}</span>
+          <span>{line}</span>
         </div>
       ))}
     </>
@@ -86,61 +96,64 @@ export function FixPanel({ data, file }: { data: FixResult; file: string }) {
   const accepted = data.accepted;
 
   return (
-    <div style={{ ...box, borderColor: accepted ? "#2e7d32" : "#c62828", borderWidth: 2 }}>
-      <b>AI fix proposal</b>
+    <section className="ai-panel" aria-label="AI fix proposal">
+      <div className="ai-head">
+        <span className="label">AI fix proposal</span>
+        <span className="tag">AI-written, check it</span>
+      </div>
       <Warnings items={data.warnings} />
 
-      <p
-        style={{
-          padding: 8,
-          borderRadius: 4,
-          background: accepted ? "#e8f5e9" : "#ffebee",
-          color: accepted ? "#1b5e20" : "#b71c1c",
-        }}
-      >
+      <p className={"verdict " + (accepted ? "ok" : "bad")} role="status">
         {accepted
           ? `All ${GATE_LABELS.length} checks passed. Review the change yourself before you use it.`
           : "Rejected: this fix did not pass all checks. Do not use it."}
       </p>
 
-      <p style={{ marginBottom: 4 }}>
-        <b>Change in {file}, lines {data.line_start}-{data.line_end}</b>
-      </p>
-      {data.imports.length > 0 && (
-        <div style={{ marginBottom: 4 }}>
-          <div style={{ color: "#555", fontSize: 13 }}>Add at the top of the file:</div>
-          <CodeLines text={data.imports.join("\n")} sign="+" bg="#e6ffed" />
-        </div>
-      )}
-      <CodeLines text={data.original_code} sign="-" bg="#ffeef0" />
-      <CodeLines text={data.replacement_code} sign="+" bg="#e6ffed" />
+      <div className="label">{file} · lines {data.line_start}–{data.line_end}</div>
+      <div className="diff">
+        {data.imports.length > 0 && (
+          <>
+            <div className="diff-note">Add at the top of the file</div>
+            <DiffLines text={data.imports.join("\n")} sign="+" />
+            <div className="diff-note">Change</div>
+          </>
+        )}
+        <DiffLines text={data.original_code} sign="-" />
+        <DiffLines text={data.replacement_code} sign="+" />
+      </div>
 
-      <p>{data.explanation}</p>
+      <p className="ai-explain">{data.explanation}</p>
 
-      <b>Checks</b>
-      {GATE_LABELS.map(([name, label]) => {
-        const g = byName.get(name);
-        const mark = !g ? "–" : g.passed ? "✓" : "✗";
-        const color = !g ? "#777" : g.passed ? "#2e7d32" : "#c62828";
-        return (
-          <div key={name} style={{ marginTop: 4 }}>
-            <span style={{ color, fontWeight: 700 }}>{mark}</span> {label}
-            {!g && <span style={{ color: "#777" }}> (not run)</span>}
-            {g && !g.passed && g.detail && <div style={{ color, marginLeft: 18, fontSize: 13 }}>{g.detail}</div>}
-          </div>
-        );
-      })}
+      <div className="label">Checks</div>
+      <ul className="gates">
+        {GATE_LABELS.map(([name, label]) => {
+          const g = byName.get(name);
+          const state = !g ? "skip" : g.passed ? "pass" : "fail";
+          return (
+            <li key={name} className={"gate " + state}>
+              <span className="gate-mark" aria-label={state === "pass" ? "passed" : state === "fail" ? "failed" : "not run"}>
+                {state === "pass" ? "✓" : state === "fail" ? "✗" : "–"}
+              </span>
+              <span>
+                {label}
+                {!g && <span className="gate-note"> (not run)</span>}
+                {g && !g.passed && g.detail && <span className="gate-detail">{g.detail}</span>}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
 
       {data.alternatives.length > 0 && (
-        <div style={{ marginTop: 8 }}>
-          <b>Alternatives</b>
-          <ul style={{ margin: "4px 0" }}>
+        <>
+          <div className="label">Alternatives</div>
+          <ul className="alts">
             {data.alternatives.map((a, i) => (
               <li key={i}>{a}</li>
             ))}
           </ul>
-        </div>
+        </>
       )}
-    </div>
+    </section>
   );
 }
